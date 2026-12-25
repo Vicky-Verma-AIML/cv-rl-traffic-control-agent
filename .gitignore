@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Large video feeds / weights (keep small sample photos committed)
+*.mp4
+*.avi
+*.mkv
+*.pt
+*.onnx
+*.xlsx
+
+# OS
+.DS_Store
+Thumbs.db

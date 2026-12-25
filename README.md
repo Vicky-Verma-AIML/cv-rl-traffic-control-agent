@@ -1,34 +1,22 @@
-# CV-RL Based Intelligent Traffic Control Agent
+# CV-RL Based Intelligent Traffic Control Agent (4-Phase N→S→E→W)
 
 [![Live Interactive App](https://img.shields.io/badge/Live%20App-GitHub%20Pages-22c55e?style=for-the-badge)](https://vicky-verma-aiml.github.io/cv-rl-traffic-control-agent/)
 ![UDGAM 2026 Runner-Up](https://img.shields.io/badge/UDGAM%202026-IITRAM%20Runner--Up-0284c7?style=for-the-badge)
 ![MIT IPS 2026 Award](https://img.shields.io/badge/MIT%20IPS%202026-Best%20Deeptech%20Startup-f59e0b?style=for-the-badge)
 
-An intelligent traffic management system combining **Computer Vision vehicle detection & tracking** (**YOLOv8 + BYTETracker** offline pipeline & **browser WASM COCO ObjectDetector** live demo) with **Webster Optimal Timing** and **Reinforcement Learning (DQN, D3QN, PPO, SAC)** for adaptive urban traffic signal control. Built at Gujarat University (M.Sc. AI/ML Sem-4, guided by Dr. Suchit Purohit) and validated on **Ahmedabad AMC Nehru Bridge, Gujarat University cross junction, and Sahibaug ICCC footage**.
+An end-to-end **Computer Vision + Reinforcement Learning** traffic signal control project built at Gujarat University (M.Sc. AI/ML Sem-4, guided by Dr. Suchit Purohit). Uses **2×2 multi-approach video flow extraction** (**YOLO / COCO vehicle detection + line-crossing tracking + Webster solver**) paired with **closed-loop 4-phase (`North → South → East → West`) neural RL training & fair baseline comparison**.
 
 ---
 
-## Live Interactive Features
+## Architecture: Why Phase 1 & Phase 2 Work Together
 
-Open **[https://vicky-verma-aiml.github.io/cv-rl-traffic-control-agent/](https://vicky-verma-aiml.github.io/cv-rl-traffic-control-agent/)**:
-
-1. **RL Intersection Simulator (`RL SIMULATOR` Tab)**
-   - Live 4-way SVG traffic intersection with moving vehicles, dynamic traffic lamps, and real-time Red/Green countdown timers per approach (`North`, `South`, `East`, `West`).
-   - Benchmarks **5 signal policies** side-by-side: **Webster Fixed-Time Baseline**, **DQN**, **D3QN**, **PPO**, and **SAC** (+38% throughput and -44% average waiting time reported for SAC vs fixed signals).
-2. **Live Browser COCO Vehicle Detection + Real-Time Red & Green Phase Timing (`LIVE CV + PHASE TIMING` Tab)**
-   - Powered client-side by **MediaPipe Tasks Vision ObjectDetector (`efficientdet_lite0`)**.
-   - Works on **uploaded intersection photos or MP4/WebM videos**, **live webcam / smartphone rear camera**, or **built-in Ahmedabad field samples** ([`samples/`](samples/)).
-   - Counts `car`, `motorcycle`, `bus`, and `truck` detections per approach (`N / S / E / W` quadrants or single-approach feed), dynamically recalculates **Webster Cycle Length ($C$) and Red/Green timings per phase**, ticks live signal countdowns, and syncs live CV vehicle counts straight into the RL Simulator!
-3. **Analytics, Manual Override & Original Nehru Bridge Field Outputs**
-   - Includes `Reward`, `Queue`, and `Throughput` Chart.js plots plus exact 4-leg **Nehru Bridge YOLOv8 + BYTETracker + Webster** results (`Cycle = 167.75 s`, `North = 40.33s`, `South = 35.10s`, `East = 39.80s`, `West = 44.53s`).
-
----
-
-## Recognition & Milestones
-
-- **Runner-Up — UDGAM 2026 Industry-Academia Conclave** ("Pitch Your Idea", IITRAM Ahmedabad, Feb 2026) — [`UDGAM_2026_Certificate_IITRAM.pdf`](docs/UDGAM_2026_Certificate_IITRAM.pdf)
-- **Best Deeptech Startup — MIT India IPS 2026** — [`MIT_IPS_2026_Best_Deeptech_Award.jpg`](docs/MIT_IPS_2026_Best_Deeptech_Award.jpg)
-- **Full Project Presentation** — [`CV_RL_Traffic_Control_Presentation.pptx`](docs/CV_RL_Traffic_Control_Presentation.pptx)
+1. **Open 4-Video CV Studio (`N-S-E-W`):**
+   - Real CCTV intersection recordings are passive open-loop feeds, and camera angles vary by junction.
+   - Upload **any 4 approach videos or photos** (`North`, `South`, `East`, `West`) into the 2×2 browser studio (MediaPipe COCO `ObjectDetector` tracks `car`, `motorcycle`, `bus`, `truck` across the midpoint line). Un-uploaded lanes remain `Awaiting Video` — nothing is guessed or hardcoded.
+   - Computes real per-leg flows (`q_i`), saturation headways (`s_i`), and **Webster Fixed-Time Green/Yellow/Red splits**.
+2. **Closed-Loop 4-Phase Neural RL Simulator (`rl_engine.js`):**
+   - Trains genuine 2-layer neural networks in the browser (`DQN` with Experience Replay, Dueling Double `D3QN`, `PPO` Clipped Actor-Critic, and `SAC` Soft Actor-Critic) inside the closed-loop 4-phase simulator—either on configurable approach arrival sliders or directly seeded with the `[qN, qS, qE, qW]` flows extracted from your 4 uploaded videos.
+   - Evaluates **Webster Fixed-Time** and all **4 trained RL agents** on the **exact same arrival trace** (zero artificial score multipliers), displaying real wait-time reduction, throughput, and live 4-way signal countdowns.
 
 ---
 
@@ -36,19 +24,23 @@ Open **[https://vicky-verma-aiml.github.io/cv-rl-traffic-control-agent/](https:/
 
 ```text
 cv-rl-traffic-control-agent/
-├── index.html                                 # Interactive CV + RL Simulator web dashboard
-├── app.js                                     # MediaPipe COCO detector + live phase timer + RL engine
-├── styles.css                                 # Responsive dark HUD styling
-├── src/webster_cv.py                          # Refactored YOLOv8 + BYTETracker + Webster CLI solver
-├── IITRAM_Webster_CV.ipynb                    # Original Phase 1 notebook with Nehru Bridge outputs
-├── samples/                                   # Real Ahmedabad ICCC, Sahibaug PTZ, & Gujarat Univ stills
-├── docs/                                      # Original PPTX presentation, UDGAM PDF certificate, award photos
-└── requirements.txt                           # Python dependencies
+├── index.html                  # 4-Phase RL Simulation + Open 4-Video CV Studio UI
+├── app.js                      # 2x2 COCO video tracker + live UI bindings
+├── rl_engine.js                # Closed-loop 4-phase environment + real JS Neural RL (DQN, D3QN, PPO, SAC)
+├── styles.css                  # Responsive dark telemetry styling
+├── src/
+│   ├── webster_cv.py           # YOLOv8 + BYTETracker 4-video CLI + Webster timing solver
+│   ├── rl_env.py               # Custom Gymnasium 4-phase environment (FourPhaseTrafficEnv)
+│   └── train_rl.py             # PyTorch / Stable-Baselines3 DQN & PPO training vs Webster
+├── IITRAM_Webster_CV.ipynb     # Original Phase 1 notebook with 4-leg field results
+├── docs/                       # Original PPTX, UDGAM 2026 PDF certificate, MIT-IPS award photos
+└── requirements.txt            # Python dependencies
 ```
 
-## Running Phase 1 Python CLI Locally
+## Running the Local Python Pipeline
 
 ```bash
 pip install -r requirements.txt
 python src/webster_cv.py --north north.mp4 --south south.mp4 --east east.mp4 --west west.mp4
+python src/train_rl.py --timesteps 15000
 ```

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CV-RL Agent &bull; Intelligent Traffic Control &amp; Live Signal Timing</title>
+  <title>CV-RL Traffic Control &bull; 4-Phase (N-S-E-W) Simulator &amp; COCO Video Analyzer</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
@@ -11,92 +11,109 @@
 <body>
 <div class="container">
 
-  <!-- HEADER -->
   <header class="header">
     <div class="logo">
       <div class="logo-icon"></div>
       <div class="logo-text">
-        <h1>CV-RL AGENT</h1>
-        <p>INTELLIGENT TRAFFIC CONTROL &middot; YOLO/COCO + RL SIGNAL TIMING</p>
+        <h1>CV-RL AGENT (4-PHASE N&rarr;S&rarr;E&rarr;W)</h1>
+        <p>COCO VIDEO FLOW EXTRACTION + CLOSED-LOOP NEURAL RL TRAINING VS WEBSTER</p>
       </div>
     </div>
     <div class="status">
       <div class="status-led"></div>
-      <span class="status-text" id="cv-model-pill">LOADING COCO VISION...</span>
-      <span class="time" id="time-display">EP 0 &middot; STEP 0</span>
-      <span class="status-text" id="status-badge">READY</span>
+      <span class="status-text" id="cv-model-pill">LOADING COCO DETECTOR...</span>
+      <span class="status-text" id="rl-status-pill">RL READY</span>
       <a href="docs/CV_RL_Traffic_Control_Presentation.pptx" class="header-link">PPTX</a>
       <a href="docs/UDGAM_2026_Certificate_IITRAM.pdf" target="_blank" class="header-link">UDGAM</a>
       <a href="https://github.com/Vicky-Verma-AIML/cv-rl-traffic-control-agent" target="_blank" class="header-link">GITHUB</a>
     </div>
   </header>
 
-  <!-- TABS -->
   <nav class="tabs" role="tablist">
-    <button class="tab active" data-tab="dashboard">RL SIMULATOR</button>
-    <button class="tab" data-tab="cv">LIVE CV + PHASE TIMING</button>
-    <button class="tab" data-tab="analytics">ANALYTICS</button>
-    <button class="tab" data-tab="control">CONTROL &amp; WEBSTER</button>
-    <button class="tab" data-tab="log">LOG &amp; AWARDS</button>
+    <button class="tab active" data-tab="sim">1. RL SIMULATION &amp; WEBSTER COMPARE</button>
+    <button class="tab" data-tab="cv">2. 4-VIDEO CV STUDIO (N-S-E-W)</button>
+    <button class="tab" data-tab="analytics">3. TRAINING CURVES &amp; BENCHMARK</button>
+    <button class="tab" data-tab="docs">4. PYTHON CODE &amp; AWARDS</button>
   </nav>
 
-  <!-- ══════════════════════ 1. RL SIMULATOR TAB ══════════════════════ -->
-  <section id="dashboard-tab" class="tab-content">
+  <!-- ══════════════════════ 1. RL SIMULATION & FAIR WEBSTER COMPARE ══════════════════════ -->
+  <section id="sim-tab" class="tab-content">
     <div class="dashboard">
 
-      <!-- LEFT -->
+      <!-- LEFT COLUMN: 4-PHASE N-S-E-W SIGNALS & DEMAND -->
       <div>
         <div class="panel">
-          <div class="panel-title">LIVE PHASE &amp; RED/GREEN COUNTDOWN</div>
+          <div class="panel-title">4-PHASE SEQUENTIAL SIGNAL (N &rarr; S &rarr; E &rarr; W)</div>
           <div class="phase-container">
-            <svg width="120" height="120" style="transform:rotate(-90deg);">
-              <circle cx="60" cy="60" r="46" fill="none" stroke="#1e293b" stroke-width="8"/>
-              <circle id="phase-ring" cx="60" cy="60" r="46" fill="none" stroke="#22c55e"
-                stroke-width="8" stroke-dasharray="289" stroke-dashoffset="289"
-                stroke-linecap="round" style="transition:stroke-dashoffset 0.25s linear;"/>
+            <svg width="118" height="118" style="transform:rotate(-90deg);">
+              <circle cx="59" cy="59" r="45" fill="none" stroke="#1e293b" stroke-width="8"/>
+              <circle id="phase-ring" cx="59" cy="59" r="45" fill="none" stroke="#22c55e"
+                stroke-width="8" stroke-dasharray="283" stroke-dashoffset="283"
+                stroke-linecap="round" style="transition:stroke-dashoffset 0.18s linear;"/>
             </svg>
             <div class="phase-ring-center">
-              <div class="phase-time" id="phase-time">—</div>
-              <div class="phase-name" id="phase-name">READY</div>
+              <div class="phase-time" id="sim-phase-time">—</div>
+              <div class="phase-name" id="sim-phase-name">READY</div>
             </div>
-            <div id="phase-pill-wrap" style="margin-top:12px;"><span class="phase-pill pill-ns">READY</span></div>
+            <div id="sim-phase-pill" style="margin-top:10px;"><span class="phase-pill pill-ns">N &rarr; S &rarr; E &rarr; W</span></div>
           </div>
 
-          <div class="signal-grid" id="signal-lights">
-            <div class="signal-item"><span>North</span><div class="sig-right"><span class="sig-sec">R 15s</span><div class="signal-light off"></div></div></div>
-            <div class="signal-item"><span>South</span><div class="sig-right"><span class="sig-sec">R 15s</span><div class="signal-light off"></div></div></div>
-            <div class="signal-item"><span>East</span> <div class="sig-right"><span class="sig-sec">G 15s</span><div class="signal-light off"></div></div></div>
-            <div class="signal-item"><span>West</span> <div class="sig-right"><span class="sig-sec">G 15s</span><div class="signal-light off"></div></div></div>
+          <div class="signal-grid" id="sim-signal-lights">
+            <div class="signal-item"><span>North</span><div class="sig-right"><span class="sig-sec">—</span><div class="signal-light off"></div></div></div>
+            <div class="signal-item"><span>South</span><div class="sig-right"><span class="sig-sec">—</span><div class="signal-light off"></div></div></div>
+            <div class="signal-item"><span>East</span> <div class="sig-right"><span class="sig-sec">—</span><div class="signal-light off"></div></div></div>
+            <div class="signal-item"><span>West</span> <div class="sig-right"><span class="sig-sec">—</span><div class="signal-light off"></div></div></div>
           </div>
         </div>
 
         <div class="panel">
-          <div class="panel-title">CV DENSITY ESTIMATE &middot; vehicles/lane</div>
-          <div class="density-row" style="margin-bottom:10px;">
-            <div class="density-cell"><div class="dc-dir">NORTH</div><div class="dc-count" id="dn">0</div><div class="dc-unit">vehicles</div></div>
-            <div class="density-cell"><div class="dc-dir">SOUTH</div><div class="dc-count" id="ds">0</div><div class="dc-unit">vehicles</div></div>
-            <div class="density-cell"><div class="dc-dir">EAST</div> <div class="dc-count" id="de">0</div><div class="dc-unit">vehicles</div></div>
-            <div class="density-cell"><div class="dc-dir">WEST</div> <div class="dc-count" id="dw">0</div><div class="dc-unit">vehicles</div></div>
+          <div class="panel-title">SIMULATION ARRIVAL DEMAND (veh/hr)</div>
+          <p class="tiny-note" id="demand-source-badge" style="margin-bottom:10px;color:#38bdf8;">
+            Source: Configurable Simulation Profile (or import from 4-Video CV Studio)
+          </p>
+          <div class="ctrl-group">
+            <div class="ctrl-label"><span>NORTH FLOW (qN)</span><span id="lbl-rate-0" style="color:#60a5fa;">750 veh/hr</span></div>
+            <input type="range" class="ctrl-slider sim-rate-slider" data-dir="0" min="150" max="1500" step="25" value="750" />
           </div>
-          <div class="vehicle-tags" id="cv-tags">
-            <span class="vehicle-tag tag-N">N &times;0</span><span class="vehicle-tag tag-S">S &times;0</span>
-            <span class="vehicle-tag tag-E">E &times;0</span><span class="vehicle-tag tag-W">W &times;0</span>
+          <div class="ctrl-group">
+            <div class="ctrl-label"><span>SOUTH FLOW (qS)</span><span id="lbl-rate-1" style="color:#f59e0b;">420 veh/hr</span></div>
+            <input type="range" class="ctrl-slider sim-rate-slider" data-dir="1" min="150" max="1500" step="25" value="420" />
           </div>
-          <div id="sim-source-note" class="tiny-note">&#9656; SIMULATED YOLO + CV QUEUE SYNC READY</div>
+          <div class="ctrl-group">
+            <div class="ctrl-label"><span>EAST FLOW (qE)</span><span id="lbl-rate-2" style="color:#a78bfa;">1150 veh/hr</span></div>
+            <input type="range" class="ctrl-slider sim-rate-slider" data-dir="2" min="150" max="1500" step="25" value="1150" />
+          </div>
+          <div class="ctrl-group" style="margin-bottom:0;">
+            <div class="ctrl-label"><span>WEST FLOW (qW)</span><span id="lbl-rate-3" style="color:#34d399;">480 veh/hr</span></div>
+            <input type="range" class="ctrl-slider sim-rate-slider" data-dir="3" min="150" max="1500" step="25" value="480" />
+          </div>
         </div>
 
         <div class="panel">
-          <div class="panel-title">RL AGENT PIPELINE</div>
-          <div class="alg-flow-step"><div class="alg-flow-num">1</div><div class="alg-flow-label">CV Vehicle Detection (YOLO/COCO)</div><div class="alg-flow-dot"></div></div>
-          <div class="alg-flow-step"><div class="alg-flow-num">2</div><div class="alg-flow-label">State Vector [qNS, qEW, prog, ph]</div><div class="alg-flow-dot"></div></div>
-          <div class="alg-flow-step"><div class="alg-flow-num">3</div><div class="alg-flow-label">Policy Action {hold, switch}</div><div class="alg-flow-dot"></div></div>
-          <div class="alg-flow-step"><div class="alg-flow-num">4</div><div class="alg-flow-label">Adaptive Red/Green Signal Update</div><div class="alg-flow-dot"></div></div>
+          <div class="panel-title">WHY RL TRAINS IN SIMULATION</div>
+          <p class="tiny-note" style="line-height:1.65;">
+            Real CCTV videos are passive recordings &mdash; vehicles cannot stop or clear dynamically when an RL signal changes, and camera angles vary.
+            So <strong>Phase 1</strong> extracts <code>q_i</code> &amp; <code>s_i</code> from your 4 videos, and <strong>Phase 2</strong> trains neural RL policies (DQN, D3QN, PPO, SAC) inside this closed-loop 4-phase simulator, then benchmarks them fairly against Webster Fixed-Time on identical arrival traces.
+          </p>
         </div>
       </div>
 
-      <!-- CENTER -->
+      <!-- CENTER COLUMN: 4-WAY SVG INTERSECTION + FAIR BENCHMARK TABLE -->
       <div>
         <div class="intersection-wrap">
+          <div class="playback-bar">
+            <label>Playback Policy:
+              <select id="playback-policy-select">
+                <option value="sac" selected>Trained SAC (Neural Actor-Critic + Entropy)</option>
+                <option value="ppo">Trained PPO (Clipped Actor-Critic)</option>
+                <option value="d3qn">Trained D3QN (Dueling Double Q-Net)</option>
+                <option value="dqn">Trained DQN (Experience Replay Q-Net)</option>
+                <option value="webster">Webster Fixed-Time Baseline (N&rarr;S&rarr;E&rarr;W)</option>
+              </select>
+            </label>
+            <span id="sim-clock-badge" class="badge b-sac">t = 0s / 180s</span>
+          </div>
+
           <svg viewBox="0 0 420 420" id="intersection-svg" class="intersection-svg">
             <defs>
               <filter id="glow-g"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -106,22 +123,18 @@
             <rect x="0" y="170" width="420" height="80" fill="#1c2030"/>
             <rect x="170" y="0" width="80" height="420" fill="#1c2030"/>
             <rect x="170" y="170" width="80" height="80" fill="#252d42"/>
-            <line x1="198" y1="0"   x2="198" y2="168" stroke="#2a3148" stroke-width="1.5" stroke-dasharray="12,10" opacity="0.7"/>
-            <line x1="222" y1="0"   x2="222" y2="168" stroke="#2a3148" stroke-width="1.5" stroke-dasharray="12,10" opacity="0.7"/>
-            <line x1="198" y1="252" x2="198" y2="420" stroke="#2a3148" stroke-width="1.5" stroke-dasharray="12,10" opacity="0.7"/>
-            <line x1="222" y1="252" x2="222" y2="420" stroke="#2a3148" stroke-width="1.5" stroke-dasharray="12,10" opacity="0.7"/>
-            <line x1="0"   y1="198" x2="168" y2="198" stroke="#2a3148" stroke-width="1.5" stroke-dasharray="12,10" opacity="0.7"/>
-            <line x1="0"   y1="222" x2="168" y2="222" stroke="#2a3148" stroke-width="1.5" stroke-dasharray="12,10" opacity="0.7"/>
-            <line x1="252" y1="198" x2="420" y2="198" stroke="#2a3148" stroke-width="1.5" stroke-dasharray="12,10" opacity="0.7"/>
-            <line x1="252" y1="222" x2="420" y2="222" stroke="#2a3148" stroke-width="1.5" stroke-dasharray="12,10" opacity="0.7"/>
-            <line x1="170" y1="162" x2="250" y2="162" stroke="rgba(255,255,255,0.4)" stroke-width="3"/>
-            <line x1="170" y1="258" x2="250" y2="258" stroke="rgba(255,255,255,0.4)" stroke-width="3"/>
-            <line x1="162" y1="170" x2="162" y2="250" stroke="rgba(255,255,255,0.4)" stroke-width="3"/>
-            <line x1="258" y1="170" x2="258" y2="250" stroke="rgba(255,255,255,0.4)" stroke-width="3"/>
-            <text x="210" y="22"  text-anchor="middle" fill="#64748b" font-size="14" font-family="Space Mono">N</text>
-            <text x="210" y="408" text-anchor="middle" fill="#64748b" font-size="14" font-family="Space Mono">S</text>
-            <text x="406" y="214" text-anchor="middle" fill="#64748b" font-size="14" font-family="Space Mono">E</text>
-            <text x="14"  y="214" text-anchor="middle" fill="#64748b" font-size="14" font-family="Space Mono">W</text>
+            <line x1="210" y1="0" x2="210" y2="168" stroke="#334155" stroke-width="1.5" stroke-dasharray="10,8"/>
+            <line x1="210" y1="252" x2="210" y2="420" stroke="#334155" stroke-width="1.5" stroke-dasharray="10,8"/>
+            <line x1="0" y1="210" x2="168" y2="210" stroke="#334155" stroke-width="1.5" stroke-dasharray="10,8"/>
+            <line x1="252" y1="210" x2="420" y2="210" stroke="#334155" stroke-width="1.5" stroke-dasharray="10,8"/>
+            <line x1="170" y1="162" x2="250" y2="162" stroke="rgba(255,255,255,0.45)" stroke-width="3"/>
+            <line x1="170" y1="258" x2="250" y2="258" stroke="rgba(255,255,255,0.45)" stroke-width="3"/>
+            <line x1="162" y1="170" x2="162" y2="250" stroke="rgba(255,255,255,0.45)" stroke-width="3"/>
+            <line x1="258" y1="170" x2="258" y2="250" stroke="rgba(255,255,255,0.45)" stroke-width="3"/>
+            <text x="210" y="20" text-anchor="middle" fill="#60a5fa" font-size="13" font-family="Space Mono">N</text>
+            <text x="210" y="409" text-anchor="middle" fill="#f59e0b" font-size="13" font-family="Space Mono">S</text>
+            <text x="406" y="214" text-anchor="middle" fill="#a78bfa" font-size="13" font-family="Space Mono">E</text>
+            <text x="14" y="214" text-anchor="middle" fill="#34d399" font-size="13" font-family="Space Mono">W</text>
             <rect x="150" y="130" width="12" height="34" rx="3" fill="#111827"/>
             <circle id="tl-N-r" cx="156" cy="137" r="4.5" fill="#4b0000"/>
             <circle id="tl-N-y" cx="156" cy="147" r="4.5" fill="#3d3000"/>
@@ -143,311 +156,242 @@
 
           <div class="ep-progress-wrap">
             <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-bottom:4px;">
-              <span>EPISODE PROGRESS</span>
-              <span id="step-counter">0 / 50 STEPS</span>
+              <span id="sim-action-lbl">ACTION: READY</span>
+              <span id="sim-progress-lbl">0 / 180 s</span>
             </div>
-            <div class="ep-bar-wrap"><div class="ep-bar" id="ep-progress"></div></div>
-            <div style="display:flex;justify-content:space-between;font-size:9px;color:#64748b;margin-top:3px;">
-              <span id="current-alg-label">POLICY: —</span>
-              <span id="ep-of-total">EP 0 of <span id="total-ep-lbl">10</span></span>
-            </div>
+            <div class="ep-bar-wrap"><div class="ep-bar" id="sim-progress-bar"></div></div>
           </div>
         </div>
 
-        <div class="metrics-grid" style="margin-top:16px;">
-          <div class="metric-card"><div class="metric-label">EPISODE</div><div class="metric-value" id="m-ep">0</div><div class="metric-unit">completed</div></div>
-          <div class="metric-card"><div class="metric-label">LIVE REWARD</div><div class="metric-value" id="m-reward">0</div><div class="metric-unit">cumulative R</div></div>
-          <div class="metric-card"><div class="metric-label">THROUGHPUT</div><div class="metric-value" id="m-through">0</div><div class="metric-unit">vehicles passed</div></div>
-          <div class="metric-card"><div class="metric-label">TOTAL WAIT</div><div class="metric-value" id="m-wait">0</div><div class="metric-unit">step&middot;seconds</div></div>
+        <div class="metrics-grid" style="margin-top:14px;">
+          <div class="metric-card"><div class="metric-label">ACTIVE QUEUES</div><div class="metric-value" id="m-queue">0</div><div class="metric-unit">waiting veh</div></div>
+          <div class="metric-card"><div class="metric-label">CUMULATIVE REWARD</div><div class="metric-value" id="m-reward">0</div><div class="metric-unit">-(wait + sw)</div></div>
+          <div class="metric-card"><div class="metric-label">THROUGHPUT</div><div class="metric-value" id="m-through">0</div><div class="metric-unit">vehicles cleared</div></div>
+          <div class="metric-card"><div class="metric-label">TOTAL WAIT</div><div class="metric-value" id="m-wait">0</div><div class="metric-unit">veh &middot; sec</div></div>
         </div>
 
-        <div class="panel" style="margin-top:16px;">
-          <div class="panel-title">POLICY COMPARISON &middot; FIXED WEBSTER vs RL AGENTS</div>
+        <div class="panel" style="margin-top:14px;">
+          <div class="panel-title">FAIR BENCHMARK (IDENTICAL ARRIVAL TRACE &bull; ZERO MULTIPLIER BIAS)</div>
           <div class="table-scroll">
             <table class="alg-table">
               <thead><tr>
-                <th>POLICY</th><th>REWARD</th><th>AVG QUEUE</th>
-                <th>THROUGHPUT</th><th>AVG DELAY</th><th>RUNS</th><th>STATUS</th>
+                <th>POLICY</th><th>REWARD (&uarr;)</th><th>TOTAL WAIT (&darr;)</th><th>AVG WAIT/VEH</th><th>THROUGHPUT (&uarr;)</th><th>VS WEBSTER</th><th>STATUS</th>
               </tr></thead>
-              <tbody>
-                <tr id="row-fixed"><td><span class="badge b-fixed">WEBSTER FIXED</span></td><td id="r-fixed">—</td><td id="q-fixed">—</td><td id="t-fixed">—</td><td id="d-fixed">—</td><td id="e-fixed">0</td><td id="s-fixed">—</td></tr>
-                <tr id="row-dqn"><td><span class="badge b-dqn">DQN</span></td><td id="r-dqn">—</td><td id="q-dqn">—</td><td id="t-dqn">—</td><td id="d-dqn">—</td><td id="e-dqn">0</td><td id="s-dqn">—</td></tr>
-                <tr id="row-d3qn"><td><span class="badge b-d3qn">D3QN</span></td><td id="r-d3qn">—</td><td id="q-d3qn">—</td><td id="t-d3qn">—</td><td id="d-d3qn">—</td><td id="e-d3qn">0</td><td id="s-d3qn">—</td></tr>
-                <tr id="row-ppo"><td><span class="badge b-ppo">PPO</span></td><td id="r-ppo">—</td><td id="q-ppo">—</td><td id="t-ppo">—</td><td id="d-ppo">—</td><td id="e-ppo">0</td><td id="s-ppo">—</td></tr>
-                <tr id="row-sac"><td><span class="badge b-sac">SAC</span></td><td id="r-sac">—</td><td id="q-sac">—</td><td id="t-sac">—</td><td id="d-sac">—</td><td id="e-sac">0</td><td id="s-sac">—</td></tr>
+              <tbody id="benchmark-tbody">
+                <tr><td colspan="7" style="text-align:center;color:#64748b;padding:16px;">Click <strong>TRAIN RL &amp; BENCHMARK</strong> on the right to train neural RL and compare fairly against Webster Fixed-Time.</td></tr>
               </tbody>
             </table>
           </div>
         </div>
       </div>
 
-      <!-- RIGHT -->
+      <!-- RIGHT COLUMN: TRAINING & PLAYBACK CONTROLS -->
       <div>
         <div class="panel">
-          <div class="panel-title">ACTIVE POLICY</div>
-          <div style="text-align:center;padding:10px 0 6px;">
-            <div id="active-alg-name" style="font-size:28px;font-family:'Rajdhani',sans-serif;font-weight:700;color:#22c55e;letter-spacing:2px;">—</div>
-            <div id="active-alg-desc" style="font-size:9px;color:#64748b;margin-top:6px;letter-spacing:1px;">PRESS RUN EPISODE OR TEST LIVE CV</div>
-          </div>
-          <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
-            <span class="badge b-fixed">WEBSTER</span>
-            <span class="badge b-dqn">DQN</span>
-            <span class="badge b-d3qn">D3QN</span>
-            <span class="badge b-ppo">PPO</span>
-            <span class="badge b-sac">SAC</span>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-title">APPROACH QUEUE LEVELS</div>
-          <div id="approach-metrics">
-            <div class="ab-row"><div class="ab-header"><span>NORTH</span><span style="color:#22c55e;">0 veh</span></div><div class="progress-bar"><div class="progress-fill progress-low" style="width:0%"></div></div></div>
-            <div class="ab-row"><div class="ab-header"><span>SOUTH</span><span style="color:#22c55e;">0 veh</span></div><div class="progress-bar"><div class="progress-fill progress-low" style="width:0%"></div></div></div>
-            <div class="ab-row"><div class="ab-header"><span>EAST</span> <span style="color:#22c55e;">0 veh</span></div><div class="progress-bar"><div class="progress-fill progress-low" style="width:0%"></div></div></div>
-            <div class="ab-row"><div class="ab-header"><span>WEST</span> <span style="color:#22c55e;">0 veh</span></div><div class="progress-bar"><div class="progress-fill progress-low" style="width:0%"></div></div></div>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-title">EPISODE CONTROLS</div>
-          <div class="btn-row">
-            <button class="btn btn-primary" id="run-btn">&#9654; RUN EPISODE</button>
-            <button class="btn" id="auto-btn">&#10227; AUTO</button>
-            <button class="btn btn-danger" id="reset-btn">&#8634; RESET</button>
+          <div class="panel-title">NEURAL RL TRAINING ENGINE (PURE JS MLPS)</div>
+          <div class="ctrl-group">
+            <div class="ctrl-label"><span>TRAINING EPISODES</span><span id="train-eps-val" style="color:#22c55e;">30</span></div>
+            <input type="range" class="ctrl-slider" id="train-eps-slider" min="10" max="60" step="5" value="30" />
           </div>
           <div class="ctrl-group">
-            <div class="ctrl-label"><span>ARRIVAL DENSITY (veh/hr)</span><span id="density-val" style="color:#22c55e;">40</span></div>
-            <input type="range" class="ctrl-slider" id="density-slider" min="10" max="120" value="40">
+            <div class="ctrl-label"><span>SIM SPEED (PLAYBACK)</span><span id="sim-speed-val" style="color:#22c55e;">6&times;</span></div>
+            <input type="range" class="ctrl-slider" id="sim-speed-slider" min="1" max="12" value="6" />
           </div>
-          <div class="ctrl-group" style="margin-bottom:0">
-            <div class="ctrl-label"><span>SIM SPEED</span><span id="speed-val" style="color:#22c55e;">5&times;</span></div>
-            <input type="range" class="ctrl-slider" id="speed-slider" min="1" max="10" value="5">
+          <div class="btn-row" style="flex-direction:column;">
+            <button class="btn btn-primary" id="btn-train-benchmark">&#9889; TRAIN RL (30 EP) &amp; BENCHMARK VS WEBSTER</button>
+            <button class="btn" id="btn-play-live">&#9654; WATCH LIVE PLAYBACK (SELECTED POLICY)</button>
+            <button class="btn btn-danger" id="btn-stop-reset">&#8634; STOP / RESET</button>
           </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-title">RECENT EVENTS</div>
-          <div id="mini-log" style="font-size:10px;color:#64748b;line-height:1.9;max-height:120px;overflow-y:auto;">
-            <div>System ready &middot; Press RUN EPISODE or open LIVE CV TAB</div>
-          </div>
-        </div>
-      </div>
-
-    </div>
-  </section>
-
-  <!-- ══════════════════════ 2. LIVE CV + PHASE TIMING TAB ══════════════════════ -->
-  <section id="cv-tab" class="tab-content" style="display:none;">
-    <div class="cv-grid">
-      <div class="panel">
-        <div class="panel-title">LIVE BROWSER COCO VEHICLE DETECTOR (CAR, BIKE, BUS, TRUCK)</div>
-
-        <div class="cv-toolbar">
-          <div class="btn-row" style="margin-bottom:8px;">
-            <button class="btn btn-active cv-source-btn" data-src="samples">AHMEDABAD SAMPLES</button>
-            <label class="btn btn-primary" for="cv-file-input" style="cursor:pointer;">UPLOAD PHOTO / VIDEO<input id="cv-file-input" type="file" accept="image/*,video/*" hidden /></label>
-            <button class="btn" id="cv-webcam-btn">&#128249; START CAMERA</button>
-          </div>
-
-          <div id="cv-sample-bar" class="btn-row" style="margin-bottom:8px;">
-            <button class="btn btn-active cv-sample-pick" data-img="samples/ahmedabad_iccc_junction.png">Ahmedabad ICCC</button>
-            <button class="btn cv-sample-pick" data-img="samples/sahibaug_ptz_junction.jpg">Sahibaug PTZ</button>
-            <button class="btn cv-sample-pick" data-img="samples/gujarat_university_junction.png">Gujarat Univ</button>
-          </div>
-
-          <div class="cv-mapping-row">
-            <label>Camera View:
-              <select id="cv-approach-mode">
-                <option value="QUADRANTS" selected>4-Way Intersection Split (N / S / E / W Quadrants)</option>
-                <option value="North">Single Feed: North Approach (+ Nehru Bridge Baseline S/E/W)</option>
-                <option value="South">Single Feed: South Approach (+ Nehru Bridge Baseline N/E/W)</option>
-                <option value="East">Single Feed: East Approach (+ Nehru Bridge Baseline N/S/W)</option>
-                <option value="West">Single Feed: West Approach (+ Nehru Bridge Baseline N/S/E)</option>
-              </select>
-            </label>
-            <label class="conf-inline">Min Conf: <strong id="cv-conf-val">28%</strong>
-              <input type="range" id="cv-conf-slider" min="15" max="75" value="28" />
-            </label>
-          </div>
-        </div>
-
-        <div class="cv-stage">
-          <img id="cv-source-img" crossorigin="anonymous" hidden alt="Intersection source" />
-          <video id="cv-source-vid" playsinline muted hidden></video>
-          <canvas id="cv-canvas"></canvas>
-          <div id="cv-stage-msg" class="cv-overlay-msg">Loading MediaPipe COCO Vehicle Detector (WASM)...</div>
-        </div>
-
-        <div class="cv-class-row">
-          <div class="cv-class-pill">Cars <strong id="cnt-car">0</strong></div>
-          <div class="cv-class-pill">Motorcycles <strong id="cnt-bike">0</strong></div>
-          <div class="cv-class-pill">Buses <strong id="cnt-bus">0</strong></div>
-          <div class="cv-class-pill">Trucks <strong id="cnt-truck">0</strong></div>
-          <div class="cv-class-pill total">Total Vehicles <strong id="cnt-total">0</strong></div>
-        </div>
-      </div>
-
-      <!-- LIVE SIGNAL TIMING CALCULATOR OUTPUT -->
-      <div>
-        <div class="panel">
-          <div class="panel-title">LIVE UPDATED RED &amp; GREEN TIMING PER PHASE</div>
-          <div class="cycle-summary">
-            <div>
-              <span class="cs-lbl">OPTIMAL CYCLE (C)</span>
-              <strong id="cv-cycle-len" class="cs-val">120.0 s</strong>
-            </div>
-            <div>
-              <span class="cs-lbl">ACTIVE PHASE</span>
-              <strong id="cv-active-phase" class="cs-val" style="color:#22c55e;">NORTH GREEN</strong>
-            </div>
-            <div>
-              <span class="cs-lbl">STATUS</span>
-              <strong id="cv-sat-status" class="cs-val" style="font-size:13px;">UNDERSATURATED</strong>
-            </div>
-          </div>
-
-          <div class="phase-timing-list" id="cv-phase-cards">
-            <!-- Dynamically updated 4 approach live signal cards -->
-          </div>
-
-          <div class="btn-row" style="margin-top:12px;margin-bottom:0;">
-            <button class="btn btn-primary" id="btn-sync-rl" style="width:100%;">SYNC LIVE CV COUNTS &rarr; RL SIMULATOR</button>
-          </div>
-          <p class="tiny-note" id="cv-sync-note" style="margin-top:8px;">
-            Green/Red splits recompute dynamically from live detected vehicles using Webster + RL queue weighting, and tick live second-by-second.
+          <p id="train-log-line" class="tiny-note" style="margin-top:6px;color:#94a3b8;">
+            Trains real 2-layer neural networks in-browser (DQN Replay, Dueling D3QN, PPO Actor-Critic, SAC Entropy), then runs all 5 policies on the same vehicle spawn seed.
           </p>
         </div>
 
         <div class="panel">
-          <div class="panel-title">DETECTION FORMULA USED</div>
-          <div style="font-size:10px;color:#94a3b8;line-height:1.7;">
-            &bull; Flow Ratio: <code>Y_i = q_i / s_i</code> (scaled dynamically from detected vehicles per approach)<br/>
-            &bull; Cycle Length: <code>C = (1.5 &middot; L + 5) / (1 - &Sigma;Y)</code> with 4-phase lost time <code>L = 8s</code>, Yellow = <code>3s</code><br/>
-            &bull; Green Time: <code>g_i = (Y_i / &Sigma;Y) &middot; (C - L)</code> &nbsp;|&nbsp; Red Time: <code>R_i = C - g_i - 3s</code>
+          <div class="panel-title">APPROACH QUEUES (LIVE)</div>
+          <div id="approach-metrics">
+            <div class="ab-row"><div class="ab-header"><span>NORTH</span><span>0 veh</span></div><div class="progress-bar"><div class="progress-fill progress-low" style="width:0%"></div></div></div>
+            <div class="ab-row"><div class="ab-header"><span>SOUTH</span><span>0 veh</span></div><div class="progress-bar"><div class="progress-fill progress-low" style="width:0%"></div></div></div>
+            <div class="ab-row"><div class="ab-header"><span>EAST</span> <span>0 veh</span></div><div class="progress-bar"><div class="progress-fill progress-low" style="width:0%"></div></div></div>
+            <div class="ab-row"><div class="ab-header"><span>WEST</span> <span>0 veh</span></div><div class="progress-bar"><div class="progress-fill progress-low" style="width:0%"></div></div></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">WEBSTER FIXED SPLITS (CURRENT DEMAND)</div>
+          <div id="sim-webster-splits" class="tiny-note" style="line-height:1.75;color:#cbd5e1;">
+            Waiting for demand calculation...
           </div>
         </div>
       </div>
+
     </div>
   </section>
 
-  <!-- ══════════════════════ 3. ANALYTICS TAB ══════════════════════ -->
-  <section id="analytics-tab" class="tab-content" style="display:none;">
+  <!-- ══════════════════════ 2. 4-VIDEO CV STUDIO (N-S-E-W) ══════════════════════ -->
+  <section id="cv-tab" class="tab-content" style="display:none;">
     <div class="panel">
-      <div class="panel-title">REWARD TREND &middot; WEBSTER FIXED vs RL AGENTS</div>
-      <div class="chart-wrap" style="height:260px;"><canvas id="rewardChart"></canvas></div>
-    </div>
-    <div class="two-col-grid">
-      <div class="panel">
-        <div class="panel-title">AVERAGE REWARD vs DENSITY BUCKET</div>
-        <div class="chart-wrap" style="height:220px;"><canvas id="densityChart"></canvas></div>
+      <div class="panel-title">OPEN 4-LEG TRAFFIC VIDEO ANALYZER (UPLOAD ANY 4 APPROACH VIDEOS / IMAGES)</div>
+      <div class="cv-studio-bar">
+        <div class="btn-row" style="margin-bottom:0;">
+          <button class="btn btn-primary" id="btn-cv-play-all">&#9654; PLAY / ANALYZE ALL UPLOADED VIDEOS</button>
+          <button class="btn" id="btn-cv-pause-all">&#9208; PAUSE ALL</button>
+          <button class="btn btn-danger" id="btn-cv-clear-all">&#10005; CLEAR VIDEOS</button>
+        </div>
+        <div class="cv-studio-sliders">
+          <label>Min Conf: <strong id="cv-conf-val">28%</strong>
+            <input type="range" id="cv-conf-slider" min="15" max="75" value="28" />
+          </label>
+          <button class="btn btn-primary" id="btn-apply-cv-sim">APPLY EXTRACTED FLOWS &rarr; RL SIMULATOR</button>
+        </div>
       </div>
-      <div class="panel">
-        <div class="panel-title">THROUGHPUT PER EPISODE</div>
-        <div class="chart-wrap" style="height:220px;"><canvas id="throughChart"></canvas></div>
+      <p id="cv-missing-warn" class="tiny-note" style="margin-top:8px;color:#fbbf24;">
+        Upload each approach camera independently below. Un-uploaded approaches remain "Awaiting Video" and are never guessed from another camera.
+      </p>
+    </div>
+
+    <div class="quad-grid">
+      <!-- NORTH CARD -->
+      <div class="panel cam-card" data-leg="North">
+        <div class="cam-head">
+          <strong>NORTH APPROACH CAMERA</strong>
+          <span class="cam-status" id="status-North">Awaiting Video</span>
+        </div>
+        <div class="cam-canvas-wrap">
+          <video id="vid-North" playsinline muted hidden></video>
+          <img id="img-North" crossorigin="anonymous" hidden alt="North approach" />
+          <canvas id="canvas-North"></canvas>
+          <div class="cam-empty" id="empty-North">No video/image uploaded for North</div>
+        </div>
+        <div class="cam-footer">
+          <label class="btn btn-primary btn-xs" for="file-North">Upload North Video / Photo<input id="file-North" type="file" accept="video/*,image/*" hidden /></label>
+          <div class="cam-stats" id="stats-North">Counted: 0 &middot; Flow q: — &middot; Sat s: —</div>
+        </div>
+      </div>
+
+      <!-- SOUTH CARD -->
+      <div class="panel cam-card" data-leg="South">
+        <div class="cam-head">
+          <strong>SOUTH APPROACH CAMERA</strong>
+          <span class="cam-status" id="status-South">Awaiting Video</span>
+        </div>
+        <div class="cam-canvas-wrap">
+          <video id="vid-South" playsinline muted hidden></video>
+          <img id="img-South" crossorigin="anonymous" hidden alt="South approach" />
+          <canvas id="canvas-South"></canvas>
+          <div class="cam-empty" id="empty-South">No video/image uploaded for South</div>
+        </div>
+        <div class="cam-footer">
+          <label class="btn btn-primary btn-xs" for="file-South">Upload South Video / Photo<input id="file-South" type="file" accept="video/*,image/*" hidden /></label>
+          <div class="cam-stats" id="stats-South">Counted: 0 &middot; Flow q: — &middot; Sat s: —</div>
+        </div>
+      </div>
+
+      <!-- EAST CARD -->
+      <div class="panel cam-card" data-leg="East">
+        <div class="cam-head">
+          <strong>EAST APPROACH CAMERA</strong>
+          <span class="cam-status" id="status-East">Awaiting Video</span>
+        </div>
+        <div class="cam-canvas-wrap">
+          <video id="vid-East" playsinline muted hidden></video>
+          <img id="img-East" crossorigin="anonymous" hidden alt="East approach" />
+          <canvas id="canvas-East"></canvas>
+          <div class="cam-empty" id="empty-East">No video/image uploaded for East</div>
+        </div>
+        <div class="cam-footer">
+          <label class="btn btn-primary btn-xs" for="file-East">Upload East Video / Photo<input id="file-East" type="file" accept="video/*,image/*" hidden /></label>
+          <div class="cam-stats" id="stats-East">Counted: 0 &middot; Flow q: — &middot; Sat s: —</div>
+        </div>
+      </div>
+
+      <!-- WEST CARD -->
+      <div class="panel cam-card" data-leg="West">
+        <div class="cam-head">
+          <strong>WEST APPROACH CAMERA</strong>
+          <span class="cam-status" id="status-West">Awaiting Video</span>
+        </div>
+        <div class="cam-canvas-wrap">
+          <video id="vid-West" playsinline muted hidden></video>
+          <img id="img-West" crossorigin="anonymous" hidden alt="West approach" />
+          <canvas id="canvas-West"></canvas>
+          <div class="cam-empty" id="empty-West">No video/image uploaded for West</div>
+        </div>
+        <div class="cam-footer">
+          <label class="btn btn-primary btn-xs" for="file-West">Upload West Video / Photo<input id="file-West" type="file" accept="video/*,image/*" hidden /></label>
+          <div class="cam-stats" id="stats-West">Counted: 0 &middot; Flow q: — &middot; Sat s: —</div>
+        </div>
       </div>
     </div>
+
     <div class="panel">
-      <div class="panel-title">FULL EPISODE HISTORY TABLE</div>
-      <div class="log-container">
-        <table class="log-table">
-          <thead><tr><th>EP</th><th>POLICY</th><th>DENSITY</th><th>REWARD</th><th>AVG QUEUE</th><th>THROUGHPUT</th><th>AVG DELAY</th><th>SWITCHES</th></tr></thead>
-          <tbody id="analytics-body"><tr><td colspan="8" style="text-align:center;color:#475569;padding:20px;">No episodes run yet</td></tr></tbody>
+      <div class="panel-title">EXTRACTED 4-LEG CV FLOWS &amp; WEBSTER OPTIMAL PHASE TIMINGS</div>
+      <div class="table-scroll">
+        <table class="alg-table">
+          <thead><tr>
+            <th>APPROACH</th><th>STATUS</th><th>DETECTED / CROSSED</th><th>FLOW q (veh/hr)</th><th>SATURATION s</th><th>GREEN (s)</th><th>YELLOW</th><th>RED (s)</th>
+          </tr></thead>
+          <tbody id="cv-webster-tbody"></tbody>
         </table>
       </div>
+      <p id="cv-cycle-summary" class="tiny-note" style="margin-top:8px;color:#38bdf8;">Upload all 4 approach feeds to compute complete 4-leg Webster cycle timings.</p>
     </div>
   </section>
 
-  <!-- ══════════════════════ 4. CONTROL & WEBSTER TAB ══════════════════════ -->
-  <section id="control-tab" class="tab-content" style="display:none;">
+  <!-- ══════════════════════ 3. TRAINING CURVES & ANALYTICS ══════════════════════ -->
+  <section id="analytics-tab" class="tab-content" style="display:none;">
+    <div class="panel">
+      <div class="panel-title">REAL NEURAL RL LEARNING CURVE (REWARD ACROSS TRAINING EPISODES)</div>
+      <div class="chart-wrap" style="height:280px;"><canvas id="learningChart"></canvas></div>
+    </div>
     <div class="two-col-grid">
       <div class="panel">
-        <div class="panel-title">EPISODE CONFIGURATION</div>
-        <div class="ctrl-group">
-          <div class="ctrl-label"><span>NUMBER OF EPISODES</span><span id="ep-count-val" style="color:#22c55e;">10</span></div>
-          <input type="range" class="ctrl-slider" id="ep-count-slider" min="1" max="50" value="10">
-        </div>
-        <div class="ctrl-group">
-          <div class="ctrl-label"><span>STEPS PER EPISODE</span><span id="ep-steps-ctrl-val" style="color:#22c55e;">50</span></div>
-          <input type="range" class="ctrl-slider" id="ep-steps-slider" min="20" max="200" value="50" step="10">
-        </div>
-        <div class="ctrl-group" style="margin-bottom:16px;">
-          <div class="ctrl-label"><span>MIN PHASE DURATION (steps)</span><span id="phase-dur-val" style="color:#22c55e;">10</span></div>
-          <input type="range" class="ctrl-slider" id="phase-dur-slider" min="5" max="30" value="10">
-        </div>
-        <div class="ep-config-grid">
-          <div class="ep-config-card selected" data-preset="10,50,10"><div class="ep-num">10</div><div class="ep-lbl">EPISODES &middot; QUICK</div></div>
-          <div class="ep-config-card" data-preset="25,100,10"><div class="ep-num">25</div><div class="ep-lbl">EPISODES &middot; STANDARD</div></div>
-          <div class="ep-config-card" data-preset="50,100,10"><div class="ep-num">50</div><div class="ep-lbl">EPISODES &middot; FULL</div></div>
-        </div>
+        <div class="panel-title">TOTAL WAIT TIME: WEBSTER VS TRAINED RL (LOWER IS BETTER)</div>
+        <div class="chart-wrap" style="height:240px;"><canvas id="waitCompareChart"></canvas></div>
       </div>
-
       <div class="panel">
-        <div class="panel-title">FIXED / WEBSTER SIGNAL TIMING OVERRIDE</div>
-        <div class="ctrl-group">
-          <div class="ctrl-label"><span>NS GREEN DURATION</span><span id="ns-green-val" style="color:#22c55e;">15 steps</span></div>
-          <input type="range" class="ctrl-slider" id="ns-green-slider" min="5" max="45" value="15">
-        </div>
-        <div class="ctrl-group">
-          <div class="ctrl-label"><span>EW GREEN DURATION</span><span id="ew-green-val" style="color:#22c55e;">15 steps</span></div>
-          <input type="range" class="ctrl-slider" id="ew-green-slider" min="5" max="45" value="15">
-        </div>
-        <div class="btn-row">
-          <button class="btn btn-primary" id="apply-timing-btn">APPLY FIXED TIMINGS</button>
-          <button class="btn" id="load-nehru-btn">LOAD NEHRU BRIDGE CV BASELINE</button>
-        </div>
-
-        <div class="panel-title" style="margin-top:16px;margin-bottom:10px;">MANUAL VEHICLE SPAWNER</div>
-        <div id="manual-vehicle-controls"></div>
-        <button class="btn" id="override-veh-btn" style="width:100%;margin-top:8px;">SPAWN VEHICLES NOW</button>
+        <div class="panel-title">THROUGHPUT COMPARISON (VEHICLES CLEARED)</div>
+        <div class="chart-wrap" style="height:240px;"><canvas id="throughCompareChart"></canvas></div>
       </div>
     </div>
   </section>
 
-  <!-- ══════════════════════ 5. LOG & AWARDS TAB ══════════════════════ -->
-  <section id="log-tab" class="tab-content" style="display:none;">
-    <div class="two-col-grid" style="margin-bottom:16px;">
+  <!-- ══════════════════════ 4. PYTHON BACKEND & AWARDS ══════════════════════ -->
+  <section id="docs-tab" class="tab-content" style="display:none;">
+    <div class="two-col-grid">
       <div class="panel">
-        <div class="panel-title">NEHRU BRIDGE 4-LEG YOLOv8 + WEBSTER OUTPUT (IITRAM.ipynb)</div>
-        <div class="table-scroll">
-          <table class="alg-table">
-            <thead><tr><th>APPROACH</th><th>FLOW (q)</th><th>SAT (s)</th><th>RATIO Y</th><th>GREEN</th><th>RED</th></tr></thead>
-            <tbody>
-              <tr><td>North</td><td>789.55/hr</td><td>3480.24</td><td>0.2269</td><td style="color:#22c55e;">40.33s</td><td style="color:#ef4444;">124.42s</td></tr>
-              <tr><td>South</td><td>956.77/hr</td><td>4846.14</td><td>0.1974</td><td style="color:#22c55e;">35.10s</td><td style="color:#ef4444;">129.65s</td></tr>
-              <tr><td>East</td><td>1259.42/hr</td><td>5625.46</td><td>0.2239</td><td style="color:#22c55e;">39.80s</td><td style="color:#ef4444;">124.95s</td></tr>
-              <tr><td>West</td><td>968.13/hr</td><td>3865.08</td><td>0.2505</td><td style="color:#22c55e;">44.53s</td><td style="color:#ef4444;">120.22s</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="tiny-note" style="margin-top:8px;">&Sigma;Y = 0.8987 &middot; Cycle Length C = 167.75 s &middot; Yellow = 3 s &middot; SAC RL reduces waiting time by 44% (19s vs 34s).</p>
+        <div class="panel-title">PYTHON BACKEND &amp; PYTORCH TRAINING ARCHITECTURE</div>
+        <p class="tiny-note" style="font-size:11px;line-height:1.7;color:#cbd5e1;margin-bottom:10px;">
+          Static browser pages cannot execute GPU PyTorch directly, so the repository provides matching local Python modules alongside the live WebAssembly/JS neural RL demo:
+        </p>
+        <ul style="font-size:11px;color:#94a3b8;padding-left:18px;line-height:1.8;">
+          <li><code>src/webster_cv.py</code> &mdash; Runs Ultralytics <code>yolov8n.pt</code> + <code>bytetrack.yaml</code> on any 4 videos (<code>--north --south --east --west</code>) and solves Webster cycle timings.</li>
+          <li><code>src/rl_env.py</code> &mdash; Custom 4-phase sequential <code>gymnasium.Env</code> (<code>FourPhaseTrafficEnv</code>) with deterministic evaluation traces.</li>
+          <li><code>src/train_rl.py</code> &mdash; Trains <code>Stable-Baselines3</code> PyTorch DQN &amp; PPO agents and compares fairly against <code>evaluate_webster_baseline()</code>.</li>
+          <li><code>IITRAM_Webster_CV.ipynb</code> &mdash; Original research notebook &amp; saved outputs.</li>
+        </ul>
       </div>
 
       <div class="panel">
-        <div class="panel-title">RECOGNITION &amp; AWARDS</div>
+        <div class="panel-title">RECOGNITION &amp; RESEARCH ARTIFACTS</div>
         <div class="awards-grid">
           <div class="award-card">
-            <strong>UDGAM 2026 &mdash; IITRAM Ahmedabad</strong>
-            <p>Runner-Up in "Pitch Your Idea" Industry-Academia Conclave (Feb 27–28, 2026).</p>
+            <strong>UDGAM 2026 &mdash; IITRAM Ahmedabad (Runner-Up)</strong>
+            <p>Secured Runner-Up position in "Pitch Your Idea" at UDGAM 2026 Industry-Academia Conclave.</p>
             <a href="docs/UDGAM_2026_Certificate_IITRAM.pdf" target="_blank" class="header-link">View Certificate PDF</a>
           </div>
           <div class="award-card">
-            <strong>MIT India IPS 2026</strong>
-            <p>Best Deeptech Startup Award at Maharashtra Institute of Technology Industry Institute Partnership Summit.</p>
+            <strong>MIT India IPS 2026 (Best Deeptech Startup)</strong>
+            <p>Recognized at Maharashtra Institute of Technology Industry Institute Partnership Summit 2026.</p>
             <a href="docs/MIT_IPS_2026_Best_Deeptech_Award.jpg" target="_blank" class="header-link">View Award Photo</a>
+          </div>
+          <div class="award-card">
+            <strong>Project Seminar Presentation</strong>
+            <p>Full M.Sc. AI/ML Sem-4 project presentation deck.</p>
+            <a href="docs/CV_RL_Traffic_Control_Presentation.pptx" class="header-link">Download PPTX</a>
           </div>
         </div>
       </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-title">SYSTEM EVENT LOG</div>
-      <div class="log-container">
-        <table class="log-table">
-          <thead><tr><th>TIMESTAMP</th><th>TYPE</th><th>POLICY</th><th>DETAILS</th></tr></thead>
-          <tbody id="log-body"><tr><td colspan="4" style="text-align:center;color:#475569;padding:20px;">Awaiting first episode&hellip;</td></tr></tbody>
-        </table>
-      </div>
-      <button class="btn btn-danger" id="clear-log-btn" style="margin-top:10px;">CLEAR LOG</button>
     </div>
   </section>
 

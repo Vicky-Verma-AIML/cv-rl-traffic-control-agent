@@ -1,10 +1,14 @@
 /**
- * Closed-Loop 4-Phase (North -> South -> East -> West) Traffic Environment
- * + Genuine In-Browser Neural RL Trainers (DQN, D3QN, PPO, Discrete SAC) & Webster Baseline.
- * Every controller is benchmarked on the exact same per-second traffic arrival stream with ZERO multipliers.
+ * Closed-Loop Sequential 4-Phase (North -> South -> East -> West) Traffic Environment
+ * + Neural RL Phase-Duration Controllers (DQN, D3QN, PPO, Discrete SAC) & Webster Baseline.
+ *
+ * When each approach turns Green, the RL agent selects its Green Duration G_p in seconds
+ * from GREEN_OPTIONS = [5, 10, 16, 23, 30]. Green then counts strictly down to 0s -> Yellow -> Next Phase.
+ * This guarantees monotonic countdowns to 0s (never bouncing up/down) and zero lane starvation.
  */
 
 export const PHASES = ["North", "South", "East", "West"];
+export const GREEN_OPTIONS = [5, 10, 16, 23, 30];
 
 export function createSeededRng(seed = 42) {
   let s = seed >>> 0;
@@ -64,7 +68,6 @@ export function generateArrivalTrace(ratesVph, totalSeconds = 200, seed = 12345)
   for (let t = 0; t < totalSeconds; t++) {
     const row = [0, 0, 0, 0];
     for (let i = 0; i < 4; i++) {
-      // Realistic bursty urban traffic demand so fixed timers waste empty green phases
       const wave = 1.0 + 0.65 * Math.sin((2 * Math.PI * t) / 70 + phaseOffsets[i]);
       const lambda = Math.max(0.01, (ratesVph[i] / 3600) * wave);
       row[i] = poissonSample(lambda, rng);
@@ -75,13 +78,11 @@ export function generateArrivalTrace(ratesVph, totalSeconds = 200, seed = 12345)
 }
 
 export class FourPhaseSimEnv {
-  constructor(ratesVph = [750, 420, 1150, 480], totalSeconds = 200, decisionInterval = 5, yellowSec = 2, switchPenalty = 3.0) {
+  constructor(ratesVph = [750, 420, 1150, 480], totalSeconds = 200, yellowSec = 2) {
     this.ratesVph = [...ratesVph];
     this.totalSeconds = totalSeconds;
-    this.decisionInterval = decisionInterval;
     this.yellowSec = yellowSec;
-    this.switchPenalty = switchPenalty;
-    this.satPerSec = 0.95; // vehicles cleared per green second
+    this.satPerSec = 0.95;
     this.trace = null;
     this.reset();
   }
@@ -99,18 +100,24 @@ export class FourPhaseSimEnv {
     this.switches = 0;
     this.spawnedTotal = 0;
     this.cumulativeReward = 0;
-    return this.getState();
+    return this.getPhaseState();
   }
 
-  getState() {
+  getPhaseState() {
     const q = this.queues;
-    const maxQ = Math.max(1, q[0], q[1], q[2], q[3]);
+    const activeQ = q[this.activePhase];
+    const maxOtherQ = Math.max(
+      1,
+      q[(this.activePhase + 1) % 4],
+      q[(this.activePhase + 2) % 4],
+      q[(this.activePhase + 3) % 4]
+    );
+    const totalQ = Math.max(1, q[0] + q[1] + q[2] + q[3]);
     return [
-      q[0] / maxQ,
-      q[1] / maxQ,
-      q[2] / maxQ,
-      q[3] / maxQ,
-      Math.min(1, (q[0] + q[1] + q[2] + q[3]) / 30),
+      Math.min(1, activeQ / 20),
+      activeQ / totalQ,
+      Math.min(1, maxOtherQ / 20),
+      Math.min(1, this.ratesVph[this.activePhase] / 1400),
       this.activePhase === 0 ? 1 : 0,
       this.activePhase === 1 ? 1 : 0,
       this.activePhase === 2 ? 1 : 0,
@@ -118,7 +125,7 @@ export class FourPhaseSimEnv {
     ];
   }
 
-  _tickSecond(servingPhase) {
+  tickOneSecond(servingPhase) {
     let arrivals;
     if (this.trace && this.t < this.trace.length) {
       arrivals = this.trace[this.t];
@@ -150,40 +157,44 @@ export class FourPhaseSimEnv {
     return { qSum, served };
   }
 
-  // Macro-step: agent picks target green phase (0..3). If switching, serves 2s yellow clearance then 5s green cleanly.
-  step(action) {
+  // Execute one full phase (G_p seconds Green + yellowSec Yellow -> advance sequentially N->S->E->W)
+  stepPhase(actionIdx) {
+    const greenDuration = GREEN_OPTIONS[actionIdx];
     const prevWait = this.totalWait;
-    let switched = false;
-    let servedMacro = 0;
+    let servedInPhase = 0;
+    let wastedEmptySeconds = 0;
 
-    if (action !== this.activePhase) {
-      switched = true;
-      this.switches += 1;
-      for (let y = 0; y < this.yellowSec && this.t < this.totalSeconds; y++) {
-        this._tickSecond(-1); // all-red/yellow clearance
-      }
-      this.activePhase = action;
+    for (let g = 0; g < greenDuration && this.t < this.totalSeconds; g++) {
+      if (this.queues[this.activePhase] < 0.25) wastedEmptySeconds += 1;
+      const res = this.tickOneSecond(this.activePhase);
+      servedInPhase += res.served;
     }
 
-    for (let s = 0; s < this.decisionInterval && this.t < this.totalSeconds; s++) {
-      const res = this._tickSecond(this.activePhase);
-      servedMacro += res.served;
+    if (this.t < this.totalSeconds) {
+      this.switches += 1;
+      for (let y = 0; y < this.yellowSec && this.t < this.totalSeconds; y++) {
+        this.tickOneSecond(-1);
+      }
     }
 
     const deltaWait = this.totalWait - prevWait;
-    const evalReward = -(deltaWait + (switched ? this.switchPenalty : 0));
+    const evalReward = -(deltaWait + 3.0);
     this.cumulativeReward += evalReward;
 
-    // Dense bounded training reward: reward vehicles cleared cleanly while penalizing queue wait & switching
-    const trainReward = (servedMacro * 3.2 - deltaWait * 0.12 - (switched ? 1.5 : 0)) / 5.0;
+    // Average queue during phase minus wasted empty green -> fast, clean gradient per duration choice
+    const phaseSteps = Math.max(1, greenDuration + this.yellowSec);
+    const avgQueueInPhase = deltaWait / phaseSteps;
+    const trainReward = (servedInPhase * 1.6 - avgQueueInPhase * 1.4 - wastedEmptySeconds * 1.8) / 8.0;
+
+    this.activePhase = (this.activePhase + 1) % 4;
     const done = this.t >= this.totalSeconds;
 
     return {
-      state: this.getState(),
+      state: this.getPhaseState(),
+      greenDuration,
       evalReward,
       trainReward,
       done,
-      switched,
       info: {
         totalWait: Math.round(this.totalWait),
         avgWaitPerVeh: this.spawnedTotal > 0 ? +(this.totalWait / this.spawnedTotal).toFixed(2) : 0,
@@ -197,7 +208,7 @@ export class FourPhaseSimEnv {
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   PURE-JS 2-LAYER NEURAL NETWORK (ReLU + Adam-like Momentum SGD)
+   PURE-JS 2-LAYER NEURAL NETWORK
    ═══════════════════════════════════════════════════════════════════ */
 class TinyMLP {
   constructor(inDim, hidDim, outDim, rng = Math.random) {
@@ -289,15 +300,18 @@ function sampleProbs(probs, rng = Math.random) {
   return probs.length - 1;
 }
 
+const N_IN = 8;
+const N_ACT = GREEN_OPTIONS.length; // 5 discrete duration choices
+
 export class DQNAgent {
   constructor(dueling = false, seed = 101) {
     this.dueling = dueling;
     this.rng = createSeededRng(seed);
-    this.qNet = new TinyMLP(9, 24, 4, this.rng);
-    this.targetNet = new TinyMLP(9, 24, 4, this.rng);
+    this.qNet = new TinyMLP(N_IN, 24, N_ACT, this.rng);
+    this.targetNet = new TinyMLP(N_IN, 24, N_ACT, this.rng);
     this.targetNet.cloneWeightsFrom(this.qNet);
     this.buffer = [];
-    this.maxBuf = 1500;
+    this.maxBuf = 1200;
     this.gamma = 0.85;
     this.eps = 0.55;
     this.steps = 0;
@@ -307,15 +321,15 @@ export class DQNAgent {
     const cache = net.forward(state);
     if (!this.dueling) return { cache, q: cache.out };
     let mean = 0;
-    for (let i = 0; i < 4; i++) mean += cache.out[i];
-    mean /= 4;
-    const q = new Float64Array(4);
-    for (let i = 0; i < 4; i++) q[i] = mean + (cache.out[i] - mean);
+    for (let i = 0; i < N_ACT; i++) mean += cache.out[i];
+    mean /= N_ACT;
+    const q = new Float64Array(N_ACT);
+    for (let i = 0; i < N_ACT; i++) q[i] = mean + (cache.out[i] - mean);
     return { cache, q };
   }
 
   act(state, evalMode = false) {
-    if (!evalMode && this.rng() < this.eps) return Math.floor(this.rng() * 4);
+    if (!evalMode && this.rng() < this.eps) return Math.floor(this.rng() * N_ACT);
     return argmax(this.qValues(this.qNet, state).q);
   }
 
@@ -323,10 +337,10 @@ export class DQNAgent {
     if (this.buffer.length >= this.maxBuf) this.buffer.shift();
     this.buffer.push({ s, a, r, sNext, done });
     this.steps++;
-    this.eps = Math.max(0.05, this.eps * 0.997);
-    if (this.buffer.length < 24) return;
+    this.eps = Math.max(0.05, this.eps * 0.996);
+    if (this.buffer.length < 16) return;
 
-    for (let b = 0; b < 10; b++) {
+    for (let b = 0; b < 12; b++) {
       const tr = this.buffer[Math.floor(this.rng() * this.buffer.length)];
       const { cache, q } = this.qValues(this.qNet, tr.s);
       const { q: qNextTarg } = this.qValues(this.targetNet, tr.sNext);
@@ -340,20 +354,20 @@ export class DQNAgent {
         }
       }
       const target = tr.r + this.gamma * nextV;
-      const dOut = new Float64Array(4);
+      const dOut = new Float64Array(N_ACT);
       dOut[tr.a] = q[tr.a] - target;
-      this.qNet.backward(cache, dOut, 0.012);
+      this.qNet.backward(cache, dOut, 0.014);
     }
-    if (this.steps % 40 === 0) this.targetNet.cloneWeightsFrom(this.qNet);
+    if (this.steps % 30 === 0) this.targetNet.cloneWeightsFrom(this.qNet);
   }
 }
 
 export class PPOAgent {
   constructor(seed = 202) {
     this.rng = createSeededRng(seed);
-    this.actor = new TinyMLP(9, 24, 4, this.rng);
-    this.qCritic = new TinyMLP(9, 24, 4, this.rng);
-    this.targetCritic = new TinyMLP(9, 24, 4, this.rng);
+    this.actor = new TinyMLP(N_IN, 24, N_ACT, this.rng);
+    this.qCritic = new TinyMLP(N_IN, 24, N_ACT, this.rng);
+    this.targetCritic = new TinyMLP(N_IN, 24, N_ACT, this.rng);
     this.targetCritic.cloneWeightsFrom(this.qCritic);
     this.criticBuf = [];
     this.traj = [];
@@ -370,7 +384,7 @@ export class PPOAgent {
   record(s, a, oldProb, r, sNext, done) {
     const item = { s, a, oldProb, r, sNext, done };
     this.traj.push(item);
-    if (this.criticBuf.length >= 1200) this.criticBuf.shift();
+    if (this.criticBuf.length >= 1000) this.criticBuf.shift();
     this.criticBuf.push(item);
   }
 
@@ -378,23 +392,21 @@ export class PPOAgent {
     const T = this.traj.length;
     if (!T) return;
 
-    // Stabilized Target-Q Critic updates
-    for (let step = 0; step < Math.min(280, this.criticBuf.length * 3); step++) {
+    for (let step = 0; step < Math.min(250, this.criticBuf.length * 3); step++) {
       const { s, a, r, sNext, done } = this.criticBuf[Math.floor(this.rng() * this.criticBuf.length)];
       const nextProbs = softmax(this.actor.forward(sNext).out, 1.0);
       const nextQ = this.targetCritic.forward(sNext).out;
       let vNext = 0;
-      if (!done) for (let k = 0; k < 4; k++) vNext += nextProbs[k] * nextQ[k];
+      if (!done) for (let k = 0; k < N_ACT; k++) vNext += nextProbs[k] * nextQ[k];
       const qTarget = r + this.gamma * vNext;
       const qCache = this.qCritic.forward(s);
-      const dQ = new Float64Array(4);
+      const dQ = new Float64Array(N_ACT);
       dQ[a] = qCache.out[a] - qTarget;
-      this.qCritic.backward(qCache, dQ, 0.01);
+      this.qCritic.backward(qCache, dQ, 0.014);
     }
     this.targetCritic.cloneWeightsFrom(this.qCritic);
 
-    // On-policy Clipped PPO Actor epochs
-    for (let epoch = 0; epoch < 8; epoch++) {
+    for (let epoch = 0; epoch < 6; epoch++) {
       const advArr = new Float64Array(T);
       let meanA = 0;
       const cachedProbs = [];
@@ -404,7 +416,7 @@ export class PPOAgent {
         const probs = softmax(aCache.out, 1.0);
         const qVals = this.targetCritic.forward(this.traj[t].s).out;
         let vCur = 0;
-        for (let k = 0; k < 4; k++) vCur += probs[k] * qVals[k];
+        for (let k = 0; k < N_ACT; k++) vCur += probs[k] * qVals[k];
         advArr[t] = qVals[this.traj[t].a] - vCur;
         meanA += advArr[t];
         cachedProbs.push(probs);
@@ -422,11 +434,9 @@ export class PPOAgent {
         const ratio = probs[a] / Math.max(oldProb, 1e-4);
         if ((normAdv > 0 && ratio > 1.2) || (normAdv < 0 && ratio < 0.8)) continue;
 
-        const dLogits = new Float64Array(4);
-        for (let k = 0; k < 4; k++) {
-          dLogits[k] = -normAdv * ((k === a ? 1 : 0) - probs[k]);
-        }
-        this.actor.backward(cachedCaches[t], dLogits, 0.014);
+        const dLogits = new Float64Array(N_ACT);
+        for (let k = 0; k < N_ACT; k++) dLogits[k] = -normAdv * ((k === a ? 1 : 0) - probs[k]);
+        this.actor.backward(cachedCaches[t], dLogits, 0.015);
       }
     }
     this.traj = [];
@@ -436,14 +446,14 @@ export class PPOAgent {
 export class SACAgent {
   constructor(seed = 303) {
     this.rng = createSeededRng(seed);
-    this.actor = new TinyMLP(9, 24, 4, this.rng);
-    this.qNet = new TinyMLP(9, 24, 4, this.rng);
-    this.targetQ = new TinyMLP(9, 24, 4, this.rng);
+    this.actor = new TinyMLP(N_IN, 24, N_ACT, this.rng);
+    this.qNet = new TinyMLP(N_IN, 24, N_ACT, this.rng);
+    this.targetQ = new TinyMLP(N_IN, 24, N_ACT, this.rng);
     this.targetQ.cloneWeightsFrom(this.qNet);
     this.buffer = [];
-    this.maxBuf = 1500;
+    this.maxBuf = 1200;
     this.gamma = 0.85;
-    this.alpha = 0.25;
+    this.alpha = 0.22;
     this.steps = 0;
   }
 
@@ -456,36 +466,36 @@ export class SACAgent {
     if (this.buffer.length >= this.maxBuf) this.buffer.shift();
     this.buffer.push({ s, a, r, sNext, done });
     this.steps++;
-    if (this.buffer.length < 24) return;
+    if (this.buffer.length < 16) return;
 
-    for (let b = 0; b < 10; b++) {
+    for (let b = 0; b < 12; b++) {
       const tr = this.buffer[Math.floor(this.rng() * this.buffer.length)];
       const nextProbs = softmax(this.actor.forward(tr.sNext).out, 1.0);
       const nextQ = this.targetQ.forward(tr.sNext).out;
       let vSoft = 0;
       if (!tr.done) {
-        for (let k = 0; k < 4; k++) vSoft += nextProbs[k] * (nextQ[k] - this.alpha * Math.log(Math.max(nextProbs[k], 1e-6)));
+        for (let k = 0; k < N_ACT; k++) vSoft += nextProbs[k] * (nextQ[k] - this.alpha * Math.log(Math.max(nextProbs[k], 1e-6)));
       }
       const qTarget = tr.r + this.gamma * vSoft;
       const qCache = this.qNet.forward(tr.s);
-      const dQ = new Float64Array(4);
+      const dQ = new Float64Array(N_ACT);
       dQ[tr.a] = qCache.out[tr.a] - qTarget;
-      this.qNet.backward(qCache, dQ, 0.012);
+      this.qNet.backward(qCache, dQ, 0.014);
 
       const aCache = this.actor.forward(tr.s);
       const probs = softmax(aCache.out, 1.0);
       const qVals = this.qNet.forward(tr.s).out;
       const softTargets = softmax(qVals, this.alpha);
-      const dLogits = new Float64Array(4);
-      for (let k = 0; k < 4; k++) dLogits[k] = probs[k] - softTargets[k];
-      this.actor.backward(aCache, dLogits, 0.012);
+      const dLogits = new Float64Array(N_ACT);
+      for (let k = 0; k < N_ACT; k++) dLogits[k] = probs[k] - softTargets[k];
+      this.actor.backward(aCache, dLogits, 0.014);
     }
-    if (this.steps % 40 === 0) this.targetQ.cloneWeightsFrom(this.qNet);
+    if (this.steps % 30 === 0) this.targetQ.cloneWeightsFrom(this.qNet);
   }
 }
 
 export function runWebsterOnTrace(ratesVph, trace, splits) {
-  const env = new FourPhaseSimEnv(ratesVph, trace.length, 1, splits.yellows[0], 3.0);
+  const env = new FourPhaseSimEnv(ratesVph, trace.length, 2);
   env.setTrace(trace);
   env.reset();
   let pIdx = 0;
@@ -511,30 +521,29 @@ export function runWebsterOnTrace(ratesVph, trace, splits) {
         switches++;
       }
     }
-    const res = env._tickSecond(serving);
+    const res = env.tickOneSecond(serving);
     totalWait += res.qSum;
     throughput += res.served;
   }
 
-  const reward = -(totalWait + switches * 3.0);
   return {
     policy: "webster",
     totalWait: Math.round(totalWait),
     avgWaitPerVeh: env.spawnedTotal > 0 ? +(totalWait / env.spawnedTotal).toFixed(2) : 0,
     throughput: Math.round(throughput),
     switches,
-    reward: Math.round(reward),
+    reward: -Math.round(totalWait + switches * 3.0),
   };
 }
 
 export function evaluateAgentOnTrace(policyName, agent, ratesVph, trace) {
-  const env = new FourPhaseSimEnv(ratesVph, trace.length, 5, 2, 3.0);
+  const env = new FourPhaseSimEnv(ratesVph, trace.length, 2);
   env.setTrace(trace);
   let state = env.reset();
   let lastInfo = null;
   while (env.t < trace.length) {
     const act = agent.act(state, true);
-    const res = env.step(typeof act === "object" ? act.action : act);
+    const res = env.stepPhase(typeof act === "object" ? act.action : act);
     state = res.state;
     lastInfo = res.info;
   }

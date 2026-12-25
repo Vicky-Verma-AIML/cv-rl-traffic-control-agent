@@ -1,6 +1,7 @@
 import { FilesetResolver, ObjectDetector } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 import {
   PHASES,
+  GREEN_OPTIONS,
   FourPhaseSimEnv,
   DQNAgent,
   PPOAgent,
@@ -77,7 +78,7 @@ async function trainAndBenchmark() {
   const ppo = new PPOAgent(202);
   const sac = new SACAgent(303);
 
-  const env = new FourPhaseSimEnv(ratesVph, 200, 5, 2, 3.0);
+  const env = new FourPhaseSimEnv(ratesVph, 200, 2);
   trainingHistory = { dqn: [], d3qn: [], ppo: [], sac: [] };
 
   for (let ep = 0; ep < trainEpisodes; ep++) {
@@ -86,7 +87,7 @@ async function trainAndBenchmark() {
       let rSum = 0;
       while (env.t < 200) {
         const a = ag.act(s, false);
-        const res = env.step(a);
+        const res = env.stepPhase(a);
         ag.learnStep(s, a, res.trainReward, res.state, res.done);
         s = res.state;
         rSum += res.evalReward;
@@ -94,12 +95,12 @@ async function trainAndBenchmark() {
       trainingHistory[key].push(Math.round(rSum));
     }
 
-    // PPO Trajectory Rollout + Target-Critic Updates
+    // PPO Sequential Phase Rollout + Target-Critic Updates
     let s = env.reset(500 + ep * 11);
     let rSumPpo = 0;
     while (env.t < 200) {
       const { action, prob } = ppo.act(s, false);
-      const res = env.step(action);
+      const res = env.stepPhase(action);
       ppo.record(s, action, prob, res.trainReward, res.state, res.done);
       s = res.state;
       rSumPpo += res.evalReward;
@@ -217,8 +218,7 @@ function drawSvgQueues(queues, activePhase, isYellow) {
   });
 }
 
-function updatePlaybackHud(env, sec, totalSec, activePhase, isYellow, timerLeft, policyName, actionMsg) {
-  const splits = computeWebsterSplits(ratesVph);
+function updatePlaybackHud(env, sec, totalSec, activePhase, isYellow, timerLeft, yellowLeft, policyName, actionMsg) {
   const dirs = ["North", "South", "East", "West"];
 
   document.getElementById("sim-clock-badge").textContent = `${policyName.toUpperCase()} · t = ${sec}s / ${totalSec}s`;
@@ -232,7 +232,10 @@ function updatePlaybackHud(env, sec, totalSec, activePhase, isYellow, timerLeft,
   document.getElementById("sim-phase-time").textContent = `${timerLeft}s`;
   document.getElementById("sim-phase-pill").innerHTML = isYellow
     ? `<span class="phase-pill pill-yellow">${dirs[activePhase].toUpperCase()} &rarr; YELLOW</span>`
-    : `<span class="phase-pill pill-ns">${dirs[activePhase].toUpperCase()} ACTIVE GREEN</span>`;
+    : `<span class="phase-pill pill-ns">${dirs[activePhase].toUpperCase()} ONLY GREEN</span>`;
+
+  const nextPhaseIdx = (activePhase + 1) % 4;
+  const exactNextWait = isYellow ? timerLeft : timerLeft + 2;
 
   document.getElementById("sim-signal-lights").innerHTML = dirs.map((name, i) => {
     let cls, lbl;
@@ -240,10 +243,10 @@ function updatePlaybackHud(env, sec, totalSec, activePhase, isYellow, timerLeft,
       cls = "green"; lbl = `G ${timerLeft}s`;
     } else if (i === activePhase && isYellow) {
       cls = "yellow"; lbl = `Y ${timerLeft}s`;
+    } else if (i === nextPhaseIdx) {
+      cls = "red"; lbl = `Next ${exactNextWait}s`;
     } else {
-      cls = "red";
-      const estWait = timerLeft + ((i - activePhase + 3) % 4) * Math.round(splits.cycle / 4);
-      lbl = `R ~${estWait}s`;
+      cls = "red"; lbl = `RED (Q:${Math.round(env.queues[i])})`;
     }
     return `<div class="signal-item"><span>${name}</span><div class="sig-right"><span class="sig-sec">${lbl}</span><div class="signal-light ${cls}"></div></div></div>`;
   }).join("");
@@ -270,7 +273,6 @@ function startVisualPlayback() {
 
   const selected = document.getElementById("playback-policy-select").value;
   if (selected !== "webster" && (!trainedAgents || !trainedAgents[selected])) {
-    // Auto-train quickly if user hit Play before Train
     trainAndBenchmark();
     return;
   }
@@ -278,20 +280,18 @@ function startVisualPlayback() {
   const totalSec = 200;
   const trace = generateArrivalTrace(ratesVph, totalSec, 999);
   const splits = computeWebsterSplits(ratesVph);
-  const env = new FourPhaseSimEnv(ratesVph, totalSec, 5, 2, 3.0);
+  const env = new FourPhaseSimEnv(ratesVph, totalSec, 2);
   env.setTrace(trace);
   env.reset();
 
   let t = 0;
-  let webPhase = 0;
-  let webGreenLeft = splits.greens[0];
-  let webYellowLeft = 0;
-
-  let rlPhase = 0;
-  let rlActionLeft = 5;
-  let rlYellowLeft = 0;
-  let rlPending = 0;
-  let lastActionText = "HOLD NORTH";
+  let activePhase = 0;
+  let greenLeft =
+    selected === "webster"
+      ? splits.greens[0]
+      : GREEN_OPTIONS[(() => { const a = trainedAgents[selected].act(env.getPhaseState(), true); return typeof a === "object" ? a.action : a; })()];
+  let yellowLeft = 0;
+  let assignedDuration = greenLeft;
 
   function frame() {
     if (!playbackRunning || t >= totalSec) {
@@ -299,84 +299,48 @@ function startVisualPlayback() {
       return;
     }
 
-    if (selected === "webster") {
-      let serving = -1;
-      let isYellow = false;
-      let left = webGreenLeft;
-      if (webYellowLeft > 0) {
-        isYellow = true;
-        left = webYellowLeft;
-        webYellowLeft--;
-        if (webYellowLeft === 0) {
-          webPhase = (webPhase + 1) % 4;
-          webGreenLeft = splits.greens[webPhase];
-        }
-      } else {
-        serving = webPhase;
-        webGreenLeft--;
-        if (webGreenLeft <= 0 && t < totalSec - 1) {
-          webYellowLeft = splits.yellows[webPhase];
-          env.switches++;
-        }
-      }
-      env._tickSecond(serving);
-      env.cumulativeReward = -(env.totalWait + env.switches * 3.0);
-      lastActionText = `WEBSTER FIXED (${PHASES[webPhase].toUpperCase()})`;
-      updatePlaybackHud(env, t + 1, totalSec, webPhase, isYellow, Math.max(1, left), "WEBSTER", lastActionText);
-    } else {
-      const agent = trainedAgents[selected];
-      let serving = rlPhase;
-      let isYellow = false;
-      let left = rlActionLeft;
+    let serving = -1;
+    let isYellow = false;
+    let displayLeft = 0;
+    let actionMsg = "";
 
-      if (rlYellowLeft > 0) {
-        isYellow = true;
-        serving = -1;
-        left = rlYellowLeft;
-        rlYellowLeft--;
-        if (rlYellowLeft === 0) {
-          rlPhase = rlPending;
-          env.activePhase = rlPhase;
-          rlActionLeft = 5;
-        }
-      } else {
-        if (rlActionLeft <= 0) {
-          const st = env.getState();
-          const act = agent.act(st, true);
-          const nextP = typeof act === "object" ? act.action : act;
-          if (nextP !== rlPhase) {
-            rlPending = nextP;
-            rlYellowLeft = 2;
-            env.switches++;
-            lastActionText = `SWITCH -> ${PHASES[nextP].toUpperCase()}`;
-          } else {
-            rlActionLeft = 5;
-            lastActionText = `HOLD ${PHASES[rlPhase].toUpperCase()}`;
-          }
-        }
-        if (rlYellowLeft > 0) {
-          isYellow = true;
-          serving = -1;
-          left = rlYellowLeft;
-          rlYellowLeft--;
-          if (rlYellowLeft === 0) {
-            rlPhase = rlPending;
-            env.activePhase = rlPhase;
-            rlActionLeft = 5;
-          }
+    if (yellowLeft > 0) {
+      isYellow = true;
+      yellowLeft--;
+      displayLeft = yellowLeft; // counts cleanly 1s -> 0s
+      actionMsg = `YELLOW CLEARANCE (${PHASES[activePhase].toUpperCase()})`;
+      env.tickOneSecond(-1);
+
+      if (yellowLeft === 0) {
+        activePhase = (activePhase + 1) % 4;
+        env.activePhase = activePhase;
+        if (selected === "webster") {
+          greenLeft = splits.greens[activePhase];
         } else {
-          rlActionLeft--;
-          left = rlActionLeft + 1;
+          const act = trainedAgents[selected].act(env.getPhaseState(), true);
+          const idx = typeof act === "object" ? act.action : act;
+          greenLeft = GREEN_OPTIONS[idx];
         }
+        assignedDuration = greenLeft;
       }
+    } else {
+      serving = activePhase;
+      greenLeft--;
+      displayLeft = greenLeft; // counts strictly down to 0s!
+      actionMsg = `${selected.toUpperCase()} -> ${PHASES[activePhase].toUpperCase()} (${assignedDuration}s split)`;
+      env.tickOneSecond(serving);
 
-      env._tickSecond(serving);
-      env.cumulativeReward = -(env.totalWait + env.switches * 3.0);
-      updatePlaybackHud(env, t + 1, totalSec, rlPhase, isYellow, Math.max(1, left), selected, lastActionText);
+      if (greenLeft <= 0 && t < totalSec - 1) {
+        yellowLeft = 2;
+        env.switches++;
+      }
     }
 
+    env.cumulativeReward = -(env.totalWait + env.switches * 3.0);
+    updatePlaybackHud(env, t + 1, totalSec, activePhase, isYellow, displayLeft, yellowLeft, selected, actionMsg);
+
     t++;
-    const stepMs = Math.max(30, 320 - simSpeed * 24);
+    const stepMs = Math.max(35, 320 - simSpeed * 24);
     playbackTimer = setTimeout(frame, stepMs);
   }
 
